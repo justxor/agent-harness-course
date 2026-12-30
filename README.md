@@ -13,7 +13,7 @@
 # 🧠 Agent Harness Course 2026 — как построить своего AI-агента с нуля
 
 > Пошаговый курс на ~8 недель (1–2 часа в день): от одного запроса к LLM до агента с инструментами, памятью, субагентами, защитой и тестами — и финального проекта.
-> Свой учебный харнес на чистом Python без единой зависимости, 7 запускаемых уроков, финальный проект, 19 тестов и разбор архитектуры настоящего open-source агента.
+> Свой учебный харнес на чистом Python без единой зависимости, 7 запускаемых уроков, финальный проект, 21 тест и разбор архитектуры настоящего open-source агента.
 [Ai Ml](https://t.me/+2ijKywQaDyo1YzIy) — материал переработан, структурирован и дополнен кодом, схемами и справочниками.
 
 Курс не учит «пользоваться ещё одним фреймворком». Он показывает, **из чего сделан любой агент** — Claude Code, Codex, Cursor, Devin, LearnHarness — и даёт собрать каждую деталь руками. После этого любой фреймворк читается за вечер, а любой баг агента — объясним.
@@ -78,7 +78,7 @@ git clone https://github.com/justxor/agent-harness-course.git && cd agent-harnes
 # Без ключа: «сценарная» модель
 python examples/02_agent_loop.py            # агент читает файл и считает калькулятором
 python examples/capstone/mini_tutor.py      # финальный проект в демо-режиме
-python -m unittest discover -s tests        # 19 тестов, без сети
+python -m unittest discover -s tests        # 21 тест, без сети
 
 # С настоящей моделью — одна переменная окружения
 export LLM_PROVIDER=anthropic LLM_MODEL=<id модели> LLM_API_KEY=sk-...
@@ -637,7 +637,7 @@ agent-harness-course/
 │   ├── 07_evals.py               ← eval-набор агента поддержки
 │   ├── prompts/assistant/        ← фрагменты системного промпта
 │   └── capstone/mini_tutor.py    ← 🎓 обучающий агент
-├── tests/test_harness.py         ← 19 тестов без сети (включая фейковый OpenAI-сервер)
+├── tests/test_harness.py         ← 21 тест без сети (включая фейковый OpenAI-сервер)
 └── docs/
     ├── week-by-week.md           ← план на 8 недель
     ├── learnharness-case-study.md← разбор архитектуры LearnHarness
