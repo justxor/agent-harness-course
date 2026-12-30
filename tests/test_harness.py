@@ -125,6 +125,25 @@ class StateTests(unittest.TestCase):
             f.write('{"op": "add", "id": "2", "te')   # оборванная запись
         self.assertEqual(len(lg.read()), 1)
 
+    def test_ledger_survives_torn_write_at_any_byte(self):
+        lg = Ledger(self.tmp / "l.jsonl")
+        lg.append({"text": "первая"})
+        start = lg.path.stat().st_size
+        lg.append({"text": "вторая"})
+        full = lg.path.read_bytes()
+        for cut in range(start + 1, len(full) - 1):  # в том числе посреди двухбайтовой буквы
+            with self.subTest(cut=cut):
+                lg.path.write_bytes(full[:cut])
+                self.assertEqual([r["text"] for r in lg.read()], ["первая"])
+                lg.append({"text": "третья"})
+                self.assertEqual([r["text"] for r in lg.read()], ["первая", "третья"])
+
+    def test_ledger_keeps_unicode_line_separators(self):
+        lg = Ledger(self.tmp / "l.jsonl")
+        text = "a\u2028b\u2029c\x85d"
+        lg.append({"text": text})
+        self.assertEqual([r["text"] for r in lg.read()], [text])
+
     def test_fact_dedupe_and_forget(self):
         m = FactMemory(Ledger(self.tmp / "f.jsonl"))
         self.assertTrue(m.add("Любит Go", "s"))

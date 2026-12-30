@@ -57,17 +57,24 @@ class Ledger:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def append(self, record: dict) -> None:
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": time.time(), **record}, ensure_ascii=False) + "\n")
+        line = json.dumps({"ts": time.time(), **record}, ensure_ascii=False) + "\n"
+        with self.path.open("ab+") as f:
+            if f.tell() > 0:
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    f.write(b"\n")  # прошлая запись оборвалась: не приклеиваем к ней новую
+            f.write(line.encode("utf-8"))
 
     def read(self) -> list[dict]:
         if not self.path.exists():
             return []
         out = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
+        # Делим байты и только по \n: обрыв посреди буквы портит одну строку, а не весь файл,
+        # а str.splitlines() разрезал бы запись ещё и по U+2028 внутри текста.
+        for line in self.path.read_bytes().split(b"\n"):
             try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
+                out.append(json.loads(line.decode("utf-8")))
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 continue  # битая строка — пропускаем, не угадываем
         return out
 
