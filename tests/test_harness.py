@@ -221,5 +221,84 @@ class HttpTests(unittest.TestCase):
         self.assertEqual("".join(self.llm.stream_text("", [{"role": "user", "content": "x"}])), "Привет")
 
 
+class AdapterTests(unittest.TestCase):
+    def test_openai_limit_and_usage_chunk(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        client = OpenAICompatLLM("test")
+        reply = BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+        stream = BytesIO(b'data: {"choices":[{"delta":{"content":"ok"}}]}\n'
+                         b'data: {"choices":[],"usage":{"total_tokens":7}}\n'
+                         b'data: [DONE]\n')
+        with patch("harness.llm._post", side_effect=[reply, stream]) as post:
+            self.assertEqual(client.complete("", [], max_tokens=77).text, "ok")
+            self.assertEqual(list(client.stream_text("", [], 77)), ["ok"])
+            for call in post.call_args_list:
+                body = call.args[2]
+                self.assertEqual(body["max_completion_tokens"], 77)
+                self.assertNotIn("max_tokens", body)
+        local = OpenAICompatLLM("test", base_url="http://localhost:11434/v1")
+        self.assertEqual(local._limit(77), {"max_tokens": 77})
+
+    def test_stream_errors(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from harness.llm import LLMError
+
+        for client in (AnthropicLLM("test", ""), OpenAICompatLLM("test")):
+            event = BytesIO(b'data: {"type":"error","error":{"message":"busy"}}\n')
+            with patch("harness.llm._post", return_value=event):
+                with self.assertRaisesRegex(LLMError, "busy"):
+                    list(client.stream_text("", []))
+
+    def test_array_schema_and_non_object_arguments(self):
+        @tool("graph")
+        def graph(edges: list[list[str]]) -> str:
+            return "ok"
+
+        schema = graph.parameters["properties"]["edges"]
+        self.assertEqual(schema["items"], {"type": "array", "items": {"type": "string"}})
+        for args in ([], None, 42, "bad"):
+            self.assertIsNotNone(validate_args(graph, args))
+
+
+class CourseTests(unittest.TestCase):
+    def test_offline_lessons(self):
+        """Работаем в копии, чтобы не затронуть память и файлы ученика."""
+        import os
+        import shutil
+        import subprocess
+
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("harness", "examples"):
+                shutil.copytree(root / name, Path(tmp) / name,
+                                ignore=shutil.ignore_patterns("_data", "__pycache__", "_workspace"))
+
+            def run(path, *args, provider="mock"):
+                env = dict(os.environ, LLM_PROVIDER=provider, PYTHONIOENCODING="utf-8")
+                for key in ("LLM_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "PYTHONPATH"):
+                    env.pop(key, None)
+                proc = subprocess.run([sys.executable, str(path), *args], cwd=tmp, env=env,
+                                      stdin=subprocess.DEVNULL, capture_output=True,
+                                      encoding="utf-8", timeout=30)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                return proc.stdout
+
+            for i in range(1, 8):
+                with self.subTest(lesson=i):
+                    path, = Path(tmp, "examples").glob(f"{i:02d}_*.py")
+                    output = run(path)
+                    self.assertTrue(output.strip())
+                    if i == 4:
+                        self.assertIn("фактов в памяти: 3", run(path))
+                    if i == 7:
+                        self.assertIn("Итог: 3/4", output)
+                        self.assertIn("Итог: 4/4", run(path, "--fixed", provider="invalid"))
+            tutor = "examples/capstone/mini_tutor.py"
+            self.assertIn("Журнал знаний (3", run(tutor, "--demo", provider="invalid"))
+
+
 if __name__ == "__main__":
     unittest.main()
