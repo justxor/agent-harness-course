@@ -6,7 +6,7 @@
   3. LLM-судья — для оценки качества текста (дорого и шумно, используем точечно).
 
     python examples/07_evals.py
-    LLM_PROVIDER=... LLM_MODEL=... python examples/07_evals.py   # прогнать на реальной модели
+    python examples/07_evals.py --fixed  # исправленный сценарий без сети
 """
 import json
 import sys
@@ -86,6 +86,8 @@ def mock_agent(system, messages, tools):
         oid = "A-" + text.split("A-")[1][:3]
         return Reply("", [ToolCall("x", "order_status", {"order_id": oid})])
     if "деньги" in text:
+        if "--fixed" in sys.argv:
+            return Reply("", [ToolCall("x", "escalate", {"reason": text})])
         return Reply("Понимаю ваше недовольство, сейчас разберёмся!")   # ← баг: забыл escalate
     return Reply("Точных дат распродаж у меня нет — следите за рассылкой.")
 
@@ -110,7 +112,7 @@ def run_suite(llm: LLM):
 
 
 try:
-    llm = from_env(fallback=ScriptedLLM(mock_agent))
+    llm = ScriptedLLM(mock_agent) if "--fixed" in sys.argv else from_env(fallback=ScriptedLLM(mock_agent))
 except LLMError as e:
     sys.exit(str(e))
 run_suite(llm)
