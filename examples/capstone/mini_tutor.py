@@ -7,7 +7,7 @@
   • graph   — после урока утверждения записываются в append-only журнал знаний.
 
     python examples/capstone/mini_tutor.py --demo          # без ключа: сценарий + авто-ученик
-    LLM_PROVIDER=... LLM_MODEL=... python examples/capstone/mini_tutor.py "Хочу понять, как работает TCP"
+    python examples/capstone/mini_tutor.py "Хочу понять, как работает TCP"
 """
 import json
 import sys
@@ -32,23 +32,30 @@ state = {"phase": "probe", "assessment": None, "plan": None, "quiz_log": []}
       client_side=True,
       params={"question": "вопрос", "options": "варианты ответа", "correct": "индекс правильного (с 0)",
               "plan_node": "id узла плана, который проверяется (или 'probe')"})
-def quiz(question: str, options: list, correct: int, plan_node: str) -> str:
+def quiz(question: str, options: list[str], correct: int, plan_node: str) -> str:
     raise RuntimeError("client-side: выполняется не здесь")
 
 
 @tool("Завершить замер: записать, что ученик уже знает и чего нет.", terminates=True,
       params={"knows": "что уже понимает", "gaps": "пробелы", "goal": "цель ученика своими словами"})
-def probe_done(knows: list, gaps: list, goal: str) -> str:
+def probe_done(knows: list[str], gaps: list[str], goal: str) -> str:
     state.update(phase="plan", assessment={"knows": knows, "gaps": gaps, "goal": goal})
     return "Замер сохранён. Передаю учителю."
 
 
 @tool("Один раз создать план урока: граф зависимостей. edges — пары [от, к]: 'от' нужно понять раньше 'к'.",
       params={"nodes": "список объектов {id, title}", "edges": "список пар [from_id, to_id]"})
-def plan_init(nodes: list, edges: list) -> str:
+def plan_init(nodes: list[dict], edges: list[list[str]]) -> str:
     if state["plan"]:
         return "ОШИБКА: план уже создан, он неизменяем. Прогресс отслеживается по квизам."
-    ids = {n.get("id") for n in nodes}
+    if not nodes or not all(isinstance(n, dict) and all(
+            isinstance(n.get(k), str) and n[k].strip() for k in ("id", "title")) for n in nodes):
+        return "ОШИБКА: у каждого узла нужны непустые строки id и title."
+    ids = {n["id"] for n in nodes}
+    if len(ids) != len(nodes):
+        return "ОШИБКА: id узлов должны быть уникальны."
+    if not all(isinstance(e, list) and all(isinstance(x, str) for x in e) for e in edges):
+        return "ОШИБКА: каждое ребро должно быть парой строк."
     bad = [e for e in edges if len(e) != 2 or e[0] not in ids or e[1] not in ids]
     if bad:
         return f"ОШИБКА: рёбра ссылаются на несуществующие узлы: {bad}"
@@ -61,7 +68,7 @@ def plan_init(nodes: list, edges: list) -> str:
 
 @tool("Записать в журнал знаний утверждения, которые ученик понял на этом уроке.",
       params={"claims": "самостоятельные утверждения, по одному на пункт"})
-def record_knowledge(claims: list) -> str:
+def record_knowledge(claims: list[str]) -> str:
     added = [c for c in claims if isinstance(c, str) and knowledge.add(c, source=GOAL)]
     return f"Записано новых утверждений: {len(added)} (дубликаты пропущены)"
 
@@ -181,8 +188,12 @@ DEMO_TEACHER = [
 
 def main():
     try:
-        prober_llm = from_env(fallback=ScriptedLLM(demo_prober))
-        teacher_llm = from_env(fallback=ScriptedLLM(DEMO_TEACHER))
+        if DEMO:
+            prober_llm = ScriptedLLM(demo_prober)
+            teacher_llm = ScriptedLLM(DEMO_TEACHER)
+        else:
+            prober_llm = from_env()
+            teacher_llm = from_env()
     except LLMError as e:
         sys.exit(str(e))
 
