@@ -132,6 +132,12 @@ class OpenAICompatLLM(LLM):
     def __init__(self, model: str, api_key: str = "", base_url: str = "https://api.openai.com/v1"):
         self.model, self.api_key, self.base_url = model, api_key, base_url.rstrip("/")
 
+    def _limit(self, tokens):
+        # У локальных и сторонних серверов часто остаётся старое имя поля.
+        key = ("max_completion_tokens" if self.base_url == "https://api.openai.com/v1"
+               else "max_tokens")
+        return {key: tokens}
+
     def _headers(self):
         return {"authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
@@ -153,7 +159,7 @@ class OpenAICompatLLM(LLM):
         return out
 
     def complete(self, system, messages, tools=None, max_tokens=1024):
-        body = {"model": self.model, "max_tokens": max_tokens, "messages": self._to_wire(system, messages)}
+        body = {"model": self.model, **self._limit(max_tokens), "messages": self._to_wire(system, messages)}
         if tools:
             body["tools"] = [{"type": "function", "function": t} for t in tools]
         with _post(f"{self.base_url}/chat/completions", self._headers(), body) as r:
@@ -172,7 +178,7 @@ class OpenAICompatLLM(LLM):
                      usage.get("completion_tokens", 0), choice.get("finish_reason") or "end")
 
     def stream_text(self, system, messages, max_tokens=1024):
-        body = {"model": self.model, "max_tokens": max_tokens, "stream": True,
+        body = {"model": self.model, **self._limit(max_tokens), "stream": True,
                 "messages": self._to_wire(system, messages)}
         with _post(f"{self.base_url}/chat/completions", self._headers(), body) as r:
             for raw in r:  # Server-Sent Events: строки вида "data: {...}"
@@ -182,7 +188,12 @@ class OpenAICompatLLM(LLM):
                 payload = line[5:].strip()
                 if payload == "[DONE]":
                     break
-                delta = json.loads(payload)["choices"][0].get("delta", {})
+                event = json.loads(payload)
+                if "error" in event:
+                    raise LLMError(str(event["error"]))
+                if not event.get("choices"):  # статистика без текста
+                    continue
+                delta = event["choices"][0].get("delta") or {}
                 if delta.get("content"):
                     yield delta["content"]
 
@@ -244,6 +255,8 @@ class AnthropicLLM(LLM):
                 line = raw.decode().strip()
                 if line.startswith("data:"):
                     ev = json.loads(line[5:])
+                    if ev.get("type") == "error":
+                        raise LLMError(str(ev.get("error")))
                     if ev.get("type") == "content_block_delta" and ev["delta"].get("type") == "text_delta":
                         yield ev["delta"]["text"]
 
