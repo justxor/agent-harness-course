@@ -78,9 +78,9 @@
 
   <!-- ===== Text ===== -->
   <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-    <text x="80" y="118" font-size="22" font-weight="600" fill="#3ee0c5" letter-spacing="4">ОТКРЫТЫЙ КУРС · 2026</text>
+    <text x="80" y="118" font-size="22" font-weight="600" fill="#3ee0c5" letter-spacing="4">ОТКРЫТЫЙ КУРС · 2027</text>
     <text x="78" y="200" font-size="76" font-weight="800" fill="#ffffff">Agent Harness</text>
-    <text x="78" y="282" font-size="76" font-weight="800" fill="url(#accent)">Course 2026</text>
+    <text x="78" y="282" font-size="76" font-weight="800" fill="url(#accent)">Course 2027</text>
     <text x="80" y="340" font-size="27" fill="#cfcbf2">Построй своего AI-агента с нуля:</text>
     <text x="80" y="376" font-size="27" fill="#cfcbf2">цикл, инструменты, память, защита</text>
   </g>
