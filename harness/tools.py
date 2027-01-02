@@ -43,6 +43,15 @@ def tool(description: str, *, needs_approval: bool = False, client_side: bool = 
             t = hints.get(name, str)
             origin = typing.get_origin(t) or t
             prop = {"type": _PY_TO_JSON.get(origin, "string")}
+            if origin is list:
+                args = typing.get_args(t)
+                item = args[0] if args else typing.Any
+                kind = _PY_TO_JSON.get(typing.get_origin(item) or item)
+                prop["items"] = {"type": kind} if kind else {}
+                if kind == "array":
+                    inner = typing.get_args(item)
+                    subtype = _PY_TO_JSON.get(inner[0]) if inner else None
+                    prop["items"]["items"] = {"type": subtype} if subtype else {}
             if name in params:
                 prop["description"] = params[name]
             props[name] = prop
@@ -56,6 +65,8 @@ def tool(description: str, *, needs_approval: bool = False, client_side: bool = 
 
 def validate_args(t: Tool, args: dict) -> str | None:
     """Минимальная валидация. Возвращает текст ошибки — его увидит модель и исправится."""
+    if not isinstance(args, dict):
+        return "аргументы инструмента должны быть объектом JSON"
     if "__invalid_json__" in args:
         return f"аргументы не являются валидным JSON: {args['__invalid_json__']!r}"
     props = t.parameters.get("properties", {})
