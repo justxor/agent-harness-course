@@ -1,8 +1,9 @@
 """Урок 1. Один вызов модели: сообщения, роли, токены, стоимость, стриминг.
 
     python examples/01_hello_llm.py                 # без ключа (mock)
-    LLM_PROVIDER=anthropic LLM_MODEL=<id> LLM_API_KEY=... python examples/01_hello_llm.py
-    LLM_PROVIDER=openai LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3 python examples/01_hello_llm.py
+    # Для облачного API сначала настрой окружение по инструкции в README.
+    # Для Ollama с установленной qwen3 (Bash):
+    LLM_PROVIDER=openai LLM_API_KEY='' LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3 python examples/01_hello_llm.py
 """
 import sys
 from pathlib import Path
@@ -40,5 +41,5 @@ print()
 # Цены смотри на странице провайдера; здесь — условные $3 / $15 за 1M токенов.
 price_in, price_out = 3.0, 15.0
 cost = r.input_tokens / 1e6 * price_in + r.output_tokens / 1e6 * price_out
-print(f"\nСтоимость первого вызова ≈ ${cost:.6f}")
-print("Заметь: каждый следующий вызов платит за ВСЮ историю заново — поэтому контекст надо беречь.")
+print(f"\nУчебная оценка первого вызова по условным тарифам ≈ ${cost:.6f}")
+print("История снова входит в запрос. Цена зависит от тарифа и попаданий в кэш. В mock-режиме списаний нет.")
